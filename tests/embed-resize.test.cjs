@@ -8,7 +8,9 @@ const frame = (id) => ({
   style: {},
   getBoundingClientRect: () => ({top: -120}),
 });
-const frames = [frame(0), frame(1)];
+const blankFrame = frame(3);
+blankFrame.contentDocument = {URL: 'about:blank'};
+const frames = [frame(0), frame(1), blankFrame];
 const handlers = {};
 const scrolls = [];
 vm.runInNewContext(fs.readFileSync(require.resolve('../assets/js/embed.js'), 'utf8'), {
@@ -33,6 +35,13 @@ assert.equal(requests.length, 3);
 assert.deepEqual(JSON.parse(JSON.stringify(requests[2])), {
   id: 2, data: {shootcalEmbed: 1, requestHeight: true}, origin: 'https://api.shootcal.com',
 });
+handlers.load({target: blankFrame});
+assert.equal(requests.length, 3);
+blankFrame.contentDocument = null;
+handlers.load({target: blankFrame});
+assert.equal(requests.length, 4);
+assert.equal(requests[3].id, 3);
+assert.equal(requests[3].origin, 'https://api.shootcal.com');
 const message = (source, data, origin = 'https://api.shootcal.com') => handlers.message({source, data, origin});
 message(frames[1].contentWindow, {shootcalEmbed: 1, height: 810.2});
 assert.equal(frames[1].style.height, '811px');

@@ -5,7 +5,9 @@
 	var selector = 'iframe[data-shootcal-embed]';
 
 	function requestHeight( frame ) {
-		if ( frame.contentWindow ) {
+		// A lazy frame may still own its parent's initial blank document.
+		var current = frame.contentDocument;
+		if ( frame.contentWindow && ! ( current && current.URL === 'about:blank' ) ) {
 			frame.contentWindow.postMessage( { shootcalEmbed: 1, requestHeight: true }, origin );
 		}
 	}
