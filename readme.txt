@@ -4,7 +4,7 @@ Tags: calendar, google calendar, availability, booking, ical
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.5.5
+Stable tag: 2.5.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -128,6 +128,9 @@ Adds automatic performance-plugin exclusions and a 12-month ShootCal default. Cl
 Adds ShootCal calendar IDs and fixes iCal feed privacy. Clear page/CDN caches after upgrading. If you used a private iCal URL with Page caching, replace that URL with your provider.
 
 == Changelog ==
+
+= 2.5.6 =
+* Hosted booking calendars recover their full height if the website finishes loading after the calendar.
 
 = 2.5.5 =
 * ShootCal Apps recognizes Social Feed installed from WordPress.org as well as earlier private installations.

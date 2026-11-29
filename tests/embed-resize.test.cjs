@@ -1,12 +1,37 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const frames = [0, 1].map(() => ({ contentWindow: {}, style: {}, getBoundingClientRect: () => ({top: -120}) }));
+const requests = [];
+const frame = (id) => ({
+  contentWindow: {postMessage: (data, origin) => requests.push({id, data, origin})},
+  matches: selector => selector === 'iframe[data-shootcal-embed]',
+  style: {},
+  getBoundingClientRect: () => ({top: -120}),
+});
+const frames = [frame(0), frame(1)];
 const handlers = {};
 const scrolls = [];
 vm.runInNewContext(fs.readFileSync(require.resolve('../assets/js/embed.js'), 'utf8'), {
   window: {addEventListener: (name, fn) => handlers[name] = fn, scrollBy: args => scrolls.push(args)},
-  document: {querySelectorAll: () => frames},
+  document: {
+    querySelectorAll: () => frames,
+    addEventListener: (name, fn, capture) => {
+      assert.equal(name, 'load');
+      assert.equal(capture, true);
+      handlers[name] = fn;
+    },
+  },
+});
+assert.deepEqual(JSON.parse(JSON.stringify(requests)), [0, 1].map(id => ({
+  id, data: {shootcalEmbed: 1, requestHeight: true}, origin: 'https://api.shootcal.com',
+})));
+const laterFrame = frame(2);
+frames.push(laterFrame);
+handlers.load({target: laterFrame});
+handlers.load({target: {matches: () => false}});
+assert.equal(requests.length, 3);
+assert.deepEqual(JSON.parse(JSON.stringify(requests[2])), {
+  id: 2, data: {shootcalEmbed: 1, requestHeight: true}, origin: 'https://api.shootcal.com',
 });
 const message = (source, data, origin = 'https://api.shootcal.com') => handlers.message({source, data, origin});
 message(frames[1].contentWindow, {shootcalEmbed: 1, height: 810.2});
@@ -28,4 +53,7 @@ assert.equal(frames[1].style.height, '811px');
 message(frames[1].contentWindow, {shootcalEmbed: 1, height: 390, scrollToTop: true});
 assert.equal(frames[1].style.height, '390px');
 assert.deepEqual(JSON.parse(JSON.stringify(scrolls)), [{top: -136, behavior: 'auto'}]);
-console.log('PASS: independent frames, shrinking, origin/source checks, bounded height, and booking scroll');
+message(laterFrame.contentWindow, {shootcalEmbed: 1, height: 760});
+assert.equal(laterFrame.style.height, '760px');
+assert.equal(frames[0].style.height, '812px');
+console.log('PASS: trusted handshake on init and lazy load, independent frames, shrinking, origin/source checks, bounded height, and booking scroll');
