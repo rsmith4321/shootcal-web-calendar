@@ -2,7 +2,10 @@
 /**
  * Real WordPress menu regression, with no option/account writes or HTTP calls.
  *
- * wp --skip-plugins --skip-themes eval-file tests/admin-menu-regression.php /path/to/shootcal-instagram-feed
+ * wp --skip-plugins --skip-themes eval-file tests/admin-menu-regression.php wp-content/plugins/<social-feed-folder>
+ *
+ * The Social Feed folder must sit inside the site's plugins directory, because
+ * both overviews identify installations by plugin basename.
  *
  * Active plugins, installed metadata, and users are in-memory fixtures. All SQL
  * except reads is rejected, and the original process state is restored.
@@ -17,6 +20,11 @@ if ( function_exists( 'ShootCalWebCalendar\\bootstrap' ) || function_exists( 'Sh
 $social_root = isset( $args[0] ) ? rtrim( $args[0], '/' ) : '';
 if ( ! is_file( $social_root . '/shootcal-instagram-feed.php' ) ) {
 	throw new RuntimeException( 'Pass the Social Feed checkout directory as the first argument.' );
+}
+$social_real = realpath( $social_root );
+$plugins_real = realpath( WP_PLUGIN_DIR );
+if ( false === $social_real || false === $plugins_real || dirname( $social_real ) !== $plugins_real ) {
+	throw new RuntimeException( 'Place the Social Feed folder directly inside ' . WP_PLUGIN_DIR . ' and pass that path.' );
 }
 
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
