@@ -26,6 +26,9 @@ final class Event {
 	 * Does this event overlap [$range_start, $range_end)?
 	 */
 	public function overlaps( \DateTimeImmutable $range_start, \DateTimeImmutable $range_end ): bool {
+		if ( $this->start == $this->end ) {
+			return $this->start >= $range_start && $this->start < $range_end;
+		}
 		return $this->start < $range_end && $this->end > $range_start;
 	}
 

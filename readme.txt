@@ -4,7 +4,7 @@ Tags: calendar, google calendar, availability, booking, ical
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.5.6
+Stable tag: 2.5.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -128,6 +128,13 @@ Adds automatic performance-plugin exclusions and a 12-month ShootCal default. Cl
 Adds ShootCal calendar IDs and fixes iCal feed privacy. Clear page/CDN caches after upgrading. If you used a private iCal URL with Page caching, replace that URL with your provider.
 
 == Changelog ==
+
+= 2.5.7 =
+* WordPress 7.2 compatibility: updates block editor controls with modern `@wordpress/components` layout props, preserves `block.json` alignment and margin supports on the frontend via `get_block_wrapper_attributes()`, and syncs `block.json` version metadata.
+* Loads calendar styles and scripts reliably for local iCal shortcodes placed outside post content (widgets, template parts, page builders) while pre-enqueuing styles in `<head>` on singular pages and avoiding unnecessary iCal assets on hosted ShootCal blocks.
+* Accessibility improvements: adds keyboard support (`Enter`/`Space`, `aria-expanded`) for Limited-day booking-time popovers, preserves focus when navigation buttons disable, adds `aria-atomic="true"` on the month heading, removes invalid `abbr` on `<div>` column headers, and stops intercepting browser modifier shortcuts (`Cmd`/`Ctrl`/`Alt`).
+* Hardens iCal parsing and fetching: ignores nested `VALARM` blocks inside `VEVENT`, handles quoted colons and escaped backslashes in RFC 5545 text, caps remote feed responses at 5 MB, fixes all-day UTC end-date month detection and swapped default availability colors, and adds `is_string()` guards on AJAX inputs.
+* Restores "Settings saved." and "Calendar feed cache cleared." notices on the settings screen, fixes shortcode-generator status styling, moves full-calendar styles inside `@layer shootcal-web-calendar`, and adds Multisite-aware uninstall cleanup.
 
 = 2.5.6 =
 * Hosted booking calendars recover their full height if the website finishes loading after the calendar.

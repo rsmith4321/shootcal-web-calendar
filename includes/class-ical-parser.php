@@ -47,17 +47,20 @@ class ICal_Parser {
 		$lines  = $this->unfold_lines( $ical );
 		$events = array();
 
-		$in_event = false;
-		$current  = array();
+		$in_event     = false;
+		$nested_depth = 0;
+		$current      = array();
 
 		foreach ( $lines as $line ) {
 			if ( 'BEGIN:VEVENT' === $line ) {
-				$in_event = true;
-				$current  = array();
+				$in_event     = true;
+				$nested_depth = 0;
+				$current      = array();
 				continue;
 			}
 			if ( 'END:VEVENT' === $line ) {
-				$in_event = false;
+				$in_event     = false;
+				$nested_depth = 0;
 				foreach ( $this->build_events( $current, $window_start, $window_end ) as $built ) {
 					$events[] = $built;
 				}
@@ -65,6 +68,19 @@ class ICal_Parser {
 				continue;
 			}
 			if ( ! $in_event ) {
+				continue;
+			}
+			if ( str_starts_with( $line, 'BEGIN:' ) ) {
+				++$nested_depth;
+				continue;
+			}
+			if ( str_starts_with( $line, 'END:' ) ) {
+				if ( $nested_depth > 0 ) {
+					--$nested_depth;
+				}
+				continue;
+			}
+			if ( $nested_depth > 0 ) {
 				continue;
 			}
 
@@ -119,7 +135,18 @@ class ICal_Parser {
 	 * @return array{name: string, params: array<string,string>, value: string}|null
 	 */
 	private function parse_property( string $line ): ?array {
-		$colon = strpos( $line, ':' );
+		$colon     = false;
+		$in_quotes = false;
+		$len       = strlen( $line );
+		for ( $i = 0; $i < $len; ++$i ) {
+			$ch = $line[ $i ];
+			if ( '"' === $ch ) {
+				$in_quotes = ! $in_quotes;
+			} elseif ( ':' === $ch && ! $in_quotes ) {
+				$colon = $i;
+				break;
+			}
+		}
 		if ( false === $colon ) {
 			return null;
 		}
@@ -233,10 +260,15 @@ class ICal_Parser {
 	 * commas, semicolons, newlines, and backslashes.
 	 */
 	private function unescape_text( string $value ): string {
-		return str_replace(
-			array( '\\N', '\\n', '\\,', '\\;', '\\\\' ),
-			array( "\n", "\n", ',', ';', '\\' ),
-			$value
+		return strtr(
+			$value,
+			array(
+				'\\\\' => '\\',
+				'\\N'  => "\n",
+				'\\n'  => "\n",
+				'\\,'  => ',',
+				'\\;'  => ';',
+			)
 		);
 	}
 
@@ -356,7 +388,7 @@ class ICal_Parser {
 		// Include occurrences that START before the window but still overlap it.
 		// DateInterval keeps wall-clock duration across DST; the extra two days
 		// cover timezone/short-month normalization when subtracting it.
-		$search_floor = $floor->sub( $duration )->modify( '-2 days' );
+		$search_floor = ( $duration->invert ? $floor : $floor->sub( $duration ) )->modify( '-2 days' );
 
 		$starts = $this->generate_starts( $base->start, $rule, $search_floor, $horizon );
 

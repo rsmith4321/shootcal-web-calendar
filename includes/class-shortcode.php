@@ -108,6 +108,8 @@ class Shortcode {
 			// A host without authenticated encryption still renders safely on the server.
 			return $this->render_calendar( $atts );
 		}
+		wp_enqueue_style( 'shootcal-web-calendar' );
+		wp_enqueue_script( 'shootcal-web-calendar' );
 		return '<div class="shootcal-web-calendar__wrap shootcal-web-calendar__lazy" data-shootcal-lazy data-shootcal-payload="'
 			. esc_attr( $payload ) . '"><p class="shootcal-web-calendar__lazy-msg">'
 			. esc_html__( 'Loading calendar…', 'shootcal-web-calendar' ) . '</p></div>';
@@ -141,15 +143,15 @@ class Shortcode {
 		// (esc_url_raw + trim) and echoed into the embed, so re-running
 		// esc_url_raw here is idempotent - it keeps the HMAC match AND is the
 		// canonical sanitize-wraps-unslash form the input sniff recognizes.
-		$url       = isset( $_POST['url'] ) ? esc_url_raw( wp_unslash( $_POST['url'] ) ) : '';
-		$mode      = ( isset( $_POST['mode'] ) && 'full' === $_POST['mode'] ) ? 'full' : 'availability';
-		$months    = ( isset( $_POST['months'] ) && (int) $_POST['months'] > 0 ) ? (string) min( 36, (int) $_POST['months'] ) : '';
-		$first_day = ( isset( $_POST['first_day'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['first_day'] ) ) ) ? '1' : '0';
-		$timezone  = isset( $_POST['timezone'] ) ? sanitize_text_field( (string) wp_unslash( $_POST['timezone'] ) ) : '';
-		$msd       = ( isset( $_POST['msd'] ) && '0' === sanitize_text_field( wp_unslash( $_POST['msd'] ) ) ) ? '0' : '1';
-		$limited   = isset( $_POST['limited_color'] ) ? (string) sanitize_hex_color( (string) wp_unslash( $_POST['limited_color'] ) ) : '';
-		$booked    = isset( $_POST['booked_color'] )  ? (string) sanitize_hex_color( (string) wp_unslash( $_POST['booked_color'] ) )  : '';
-		$sig       = isset( $_POST['sig'] ) ? sanitize_text_field( wp_unslash( $_POST['sig'] ) ) : '';
+		$url       = isset( $_POST['url'] ) && is_string( $_POST['url'] ) ? esc_url_raw( wp_unslash( $_POST['url'] ), array( 'http', 'https' ) ) : '';
+		$mode      = ( isset( $_POST['mode'] ) && is_string( $_POST['mode'] ) && 'full' === sanitize_text_field( wp_unslash( $_POST['mode'] ) ) ) ? 'full' : 'availability';
+		$months    = ( isset( $_POST['months'] ) && is_scalar( $_POST['months'] ) && (int) $_POST['months'] > 0 ) ? (string) min( 36, (int) $_POST['months'] ) : '';
+		$first_day = ( isset( $_POST['first_day'] ) && is_string( $_POST['first_day'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['first_day'] ) ) ) ? '1' : '0';
+		$timezone  = isset( $_POST['timezone'] ) && is_string( $_POST['timezone'] ) ? sanitize_text_field( wp_unslash( $_POST['timezone'] ) ) : '';
+		$msd       = ( isset( $_POST['msd'] ) && is_string( $_POST['msd'] ) && '0' === sanitize_text_field( wp_unslash( $_POST['msd'] ) ) ) ? '0' : '1';
+		$limited   = isset( $_POST['limited_color'] ) && is_string( $_POST['limited_color'] ) ? (string) sanitize_hex_color( wp_unslash( $_POST['limited_color'] ) ) : '';
+		$booked    = isset( $_POST['booked_color'] ) && is_string( $_POST['booked_color'] ) ? (string) sanitize_hex_color( wp_unslash( $_POST['booked_color'] ) ) : '';
+		$sig       = isset( $_POST['sig'] ) && is_string( $_POST['sig'] ) ? sanitize_text_field( wp_unslash( $_POST['sig'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 		$expected = self::signature( $url, $mode, $months, $first_day, $timezone, $msd, $limited, $booked );
@@ -187,6 +189,9 @@ class Shortcode {
 	 * @param array<string,string>|string $atts
 	 */
 	private function render_calendar( $atts = array() ): string {
+		wp_enqueue_style( 'shootcal-web-calendar' );
+		wp_enqueue_script( 'shootcal-web-calendar' );
+
 		$opts = Settings::get_options();
 
 		$atts = shortcode_atts(
@@ -416,11 +421,7 @@ class Shortcode {
 		$booked_rgb  = $this->hex_to_rgb_triplet( '' !== $booked_hex  ? $booked_hex  : '#f6b9a3' );
 
 		// Both at the built-in defaults: nothing to emit.
-		$defaults = array(
-			'252, 227, 168' => true, // #fce3a8
-			'246, 185, 163' => true, // #f6b9a3
-		);
-		if ( isset( $defaults[ $limited_rgb ] ) && isset( $defaults[ $booked_rgb ] ) ) {
+		if ( '252, 227, 168' === $limited_rgb && '246, 185, 163' === $booked_rgb ) {
 			return '';
 		}
 
@@ -470,7 +471,7 @@ class Shortcode {
 		$html .= '<div class="shootcal-web-calendar__toolbar" role="group" aria-label="' . esc_attr__( 'Calendar navigation', 'shootcal-web-calendar' ) . '">';
 
 		$html .= sprintf(
-			'<h2 class="shootcal-web-calendar__nav-label" aria-live="polite" data-shootcal-month-label>%s <span class="shootcal-web-calendar__nav-year">%s</span></h2>',
+			'<h2 class="shootcal-web-calendar__nav-label" aria-live="polite" aria-atomic="true" data-shootcal-month-label>%s <span class="shootcal-web-calendar__nav-year">%s</span></h2>',
 			esc_html( $panels[ $active_idx ]['label_month'] ),
 			esc_html( $panels[ $active_idx ]['label_year'] )
 		);
@@ -650,9 +651,17 @@ class Shortcode {
 			return 3; // sensible default for an empty feed
 		}
 
+		$utc        = new \DateTimeZone( 'UTC' );
 		$latest_end = null;
 		foreach ( $events as $event ) {
-			$end_local = $event->end->setTimezone( $tz );
+			if ( $event->all_day ) {
+				// All-day DATE values float across timezones; interpret the
+				// exclusive UTC DTEND date as local midnight in $tz.
+				$end_date  = $event->end->setTimezone( $utc )->format( 'Y-m-d' );
+				$end_local = new \DateTimeImmutable( $end_date . ' 00:00:00', $tz );
+			} else {
+				$end_local = $event->end->setTimezone( $tz );
+			}
 			if ( $latest_end === null || $end_local > $latest_end ) {
 				$latest_end = $end_local;
 			}

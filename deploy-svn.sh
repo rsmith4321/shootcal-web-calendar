@@ -16,8 +16,8 @@
 set -euo pipefail
 
 SLUG="shootcal-web-calendar"
-SRC="/Volumes/Recent Pictures SSD/wp-plugins/$SLUG"
-SVN="/Volumes/Recent Pictures SSD/wp-plugins/$SLUG-svn"
+SRC="$(cd "$(dirname "$0")" && pwd)"
+SVN="$(dirname "$SRC")/$SLUG-svn"
 SVN_USER="rsmith4321"
 SVN_URL="https://plugins.svn.wordpress.org/$SLUG"
 
@@ -31,12 +31,13 @@ VERSION=$(grep -oE "const VERSION[[:space:]]*=[[:space:]]*'[^']+'" "$SRC/$SLUG.p
             | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
 [ -n "${VERSION:-}" ] || { echo "ERROR: couldn't read VERSION from $SLUG.php"; exit 1; }
 
-# Header `Version:` and readme `Stable tag:` must match the const.
+# Header `Version:`, readme `Stable tag:`, and `blocks/calendar/block.json` version must match the const.
 HDR=$(grep -oE 'Version:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+' "$SRC/$SLUG.php" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
 STABLE=$(grep -iE 'Stable tag:' "$SRC/readme.txt" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
-if [ "$VERSION" != "$HDR" ] || [ "$VERSION" != "$STABLE" ]; then
-  echo "ERROR: version mismatch — const=$VERSION header=${HDR:-?} stable=${STABLE:-?}."
-  echo "Bump all three (main-file header Version, const VERSION, readme Stable tag) together."
+BLOCK_VER=$(grep -oE '"version":[[:space:]]*"[0-9]+\.[0-9]+\.[0-9]+"' "$SRC/blocks/calendar/block.json" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
+if [ "$VERSION" != "$HDR" ] || [ "$VERSION" != "$STABLE" ] || [ "$VERSION" != "$BLOCK_VER" ]; then
+  echo "ERROR: version mismatch — const=$VERSION header=${HDR:-?} stable=${STABLE:-?} block=${BLOCK_VER:-?}."
+  echo "Bump all four (main-file header Version, const VERSION, readme Stable tag, blocks/calendar/block.json version) together."
   exit 1
 fi
 echo "Deploying version: $VERSION"

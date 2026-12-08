@@ -783,14 +783,12 @@
 		border: 0;
 	}
 
-} /* end @layer shootcal-web-calendar */
-
-/* ----------------------------------------------------------------------------
- * Full-calendar mode (mode="full") — list each event's time + title per day
- * instead of free/busy shading. Activated by the --full container modifier.
- * Cells carry no is-booked/is-limited/is-available class, so they keep the
- * neutral "available" background; the event chips are a neutral gray.
- * ------------------------------------------------------------------------- */
+	/* ----------------------------------------------------------------------------
+	 * Full-calendar mode (mode="full") — list each event's time + title per day
+	 * instead of free/busy shading. Activated by the --full container modifier.
+	 * Cells carry no is-booked/is-limited/is-available class, so they keep the
+	 * neutral "available" background; the event chips are a neutral gray.
+	 * ------------------------------------------------------------------------- */
 .shootcal-web-calendar--full .shootcal-web-calendar__events {
 	grid-row: 2 / span 2 !important;
 	list-style: none !important;
@@ -830,3 +828,5 @@
 @media (max-width: 600px) {
 	.shootcal-web-calendar--full .shootcal-web-calendar__event { font-size: 0.58rem; padding: 0.06rem 0.22rem !important; }
 }
+
+} /* end @layer shootcal-web-calendar */

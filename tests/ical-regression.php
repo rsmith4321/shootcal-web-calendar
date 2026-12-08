@@ -201,4 +201,14 @@ check(count($collisionLarge)===800&&$collisionFormat($collisionLarge)===$collisi
 $ancientRule='FREQ=WEEKLY;BYDAY=FR,SA;WKST=MO';
 check($collisionFormat($collisionGenerate('0001-01-06 10:00 Pacific/Apia',$ancientRule.';COUNT=9999999','2026-11-01','2026-12-01'))===$collisionFormat($collisionGenerate('0001-01-06 10:00 Pacific/Apia',$ancientRule,'2026-11-01','2026-12-01')), 'Ancient active weekly COUNT fast-forwards through bounded transition correction without walking history.');
 
+// Audit 2.5.7 regressions: nested VALARM, RFC 5545 unescape_text, quoted parameter colons, and zero-duration midnight overlap.
+$valarmIcal = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:valarm-test\r\nDTSTART;VALUE=DATE:20261215\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDURATION:PT15M\r\nSUMMARY:Alarm Reminder\r\nEND:VALARM\r\nSUMMARY;ALTREP=\"https://example.com/a:b\":Family\\\\nSession\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+$valarmEvents = (new ShootCalWebCalendar\ICal_Parser())->parse($valarmIcal);
+check(count($valarmEvents) === 1, 'VALARM inside VEVENT still yields one event.');
+check($valarmEvents[0]->all_day === true && $valarmEvents[0]->end->format('Y-m-d') === '2026-12-16', 'VALARM DURATION does not override all-day VEVENT 1-day duration.');
+check($valarmEvents[0]->summary === 'Family\\nSession', 'VALARM SUMMARY is ignored, quoted colon in ALTREP param is preserved, and \\\\n unescapes to literal \\n.');
+$midnight = new DateTimeImmutable('2026-12-20 00:00:00', new DateTimeZone('UTC'));
+$zeroEvent = new ShootCalWebCalendar\Event($midnight, $midnight, false, 'Zero');
+check($zeroEvent->overlaps($midnight, $midnight->modify('+1 day')) === true, 'Zero-duration event at range_start overlaps the range.');
+
 echo 'PASS: ' . $checks . " iCalendar regression checks\n";

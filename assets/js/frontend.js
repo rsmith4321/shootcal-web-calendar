@@ -52,6 +52,7 @@
 		}
 
 		// Enable/disable nav buttons at the boundaries + Today.
+		var activeEl = document.activeElement;
 		var prev = wrap.querySelector( '.shootcal-web-calendar__btn--prev' );
 		var next = wrap.querySelector( '.shootcal-web-calendar__btn--next' );
 		var todayBtn = wrap.querySelector( '.shootcal-web-calendar__btn--today' );
@@ -61,6 +62,10 @@
 			var todayIdx = parseInt( wrap.dataset.shootcalToday, 10 );
 			todayBtn.disabled = ( todayIdx === -1 ) || ( todayIdx === idx );
 		}
+		if ( activeEl && activeEl.disabled && wrap.contains( activeEl ) ) {
+			var fallback = [ next, prev, todayBtn ].find( function ( b ) { return b && ! b.disabled; } );
+			if ( fallback ) fallback.focus();
+		}
 
 		// Any popover the user had open belonged to the now-hidden panel.
 		// Close everything so it doesn't visually re-appear when they navigate
@@ -69,6 +74,7 @@
 		wrap.querySelectorAll( '.shootcal-web-calendar__day.is-open, .shootcal-web-calendar__day.is-open-above' ).forEach( function ( c ) {
 			c.classList.remove( 'is-open' );
 			c.classList.remove( 'is-open-above' );
+			if ( c.hasAttribute( 'aria-expanded' ) ) c.setAttribute( 'aria-expanded', 'false' );
 			var pop = c.querySelector( '.shootcal-web-calendar__bookings' );
 			if ( pop ) pop.style.transform = '';
 		} );
@@ -95,6 +101,7 @@
 
 	// Keyboard nav when focus is anywhere inside the calendar wrap.
 	document.addEventListener( 'keydown', function ( e ) {
+		if ( e.ctrlKey || e.metaKey || e.altKey ) return;
 		var wrap = e.target.closest && e.target.closest( '.shootcal-web-calendar__wrap--paginated' );
 		if ( ! wrap ) return;
 		// Don't hijack typing in form controls (currently none in our markup, but be polite).
@@ -130,6 +137,7 @@
 		document.querySelectorAll( '.shootcal-web-calendar__day.is-open, .shootcal-web-calendar__day.is-open-above' ).forEach( function ( c ) {
 			c.classList.remove( 'is-open' );
 			c.classList.remove( 'is-open-above' );
+			if ( c.hasAttribute( 'aria-expanded' ) ) c.setAttribute( 'aria-expanded', 'false' );
 			clearPopoverHorizontal( c );
 		} );
 	}
@@ -168,6 +176,29 @@
 		if ( popover ) popover.style.transform = '';
 	}
 
+	function toggleCellPopover( cell ) {
+		var openCell = document.querySelector( '.shootcal-web-calendar__day.is-open' );
+		if ( openCell && openCell !== cell ) {
+			openCell.classList.remove( 'is-open' );
+			openCell.classList.remove( 'is-open-above' );
+			if ( openCell.hasAttribute( 'aria-expanded' ) ) openCell.setAttribute( 'aria-expanded', 'false' );
+			clearPopoverHorizontal( openCell );
+		}
+
+		if ( cell.classList.contains( 'is-limited' ) && cell.querySelector( '.shootcal-web-calendar__bookings' ) ) {
+			var willOpen = ! cell.classList.contains( 'is-open' );
+			cell.classList.toggle( 'is-open' );
+			if ( cell.hasAttribute( 'aria-expanded' ) ) cell.setAttribute( 'aria-expanded', willOpen ? 'true' : 'false' );
+			if ( willOpen ) {
+				cell.classList.remove( 'is-open-above' );
+				adjustPopoverHorizontal( cell );
+			} else {
+				cell.classList.remove( 'is-open-above' );
+				clearPopoverHorizontal( cell );
+			}
+		}
+	}
+
 	document.addEventListener( 'click', function ( e ) {
 		var cell = e.target.closest && e.target.closest( '.shootcal-web-calendar__day' );
 
@@ -177,39 +208,20 @@
 			return;
 		}
 
-		// Different cell tapped - close any previous before considering this one.
-		var openCell = document.querySelector( '.shootcal-web-calendar__day.is-open' );
-		if ( openCell && openCell !== cell ) {
-			openCell.classList.remove( 'is-open' );
-			openCell.classList.remove( 'is-open-above' );
-			clearPopoverHorizontal( openCell );
-		}
-
-		// Only Limited cells with bookings are interactive.
-		if ( cell.classList.contains( 'is-limited' ) ) {
-			if ( cell.querySelector( '.shootcal-web-calendar__bookings' ) ) {
-				var willOpen = ! cell.classList.contains( 'is-open' );
-				cell.classList.toggle( 'is-open' );
-				if ( willOpen ) {
-					// Always open downward. On the last row the popover simply
-					// overflows below the calendar card (the wrap is
-					// overflow:visible), which reads better than flipping up and
-					// covering the events in the row above.
-					cell.classList.remove( 'is-open-above' );
-					// Now that the popover is visible, measure + nudge if it
-					// would overflow the card horizontally.
-					adjustPopoverHorizontal( cell );
-				} else {
-					cell.classList.remove( 'is-open-above' );
-					clearPopoverHorizontal( cell );
-				}
-			}
-		}
+		toggleCellPopover( cell );
 	} );
 
 	document.addEventListener( 'keydown', function ( e ) {
 		if ( e.key === 'Escape' ) {
 			closeAllPopovers();
+			return;
+		}
+		if ( ( e.key === 'Enter' || e.key === ' ' ) && ! e.ctrlKey && ! e.metaKey && ! e.altKey ) {
+			var cell = e.target.closest && e.target.closest( '.shootcal-web-calendar__day.is-limited' );
+			if ( cell && cell.querySelector( '.shootcal-web-calendar__bookings' ) ) {
+				e.preventDefault();
+				toggleCellPopover( cell );
+			}
 		}
 	} );
 

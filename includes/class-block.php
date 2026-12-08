@@ -119,12 +119,15 @@ class Block {
 		$shortcode = new Shortcode();
 		$html      = $shortcode->render( $atts );
 
-		// Ensure the frontend CSS + JS load on this page too. The Assets class
-		// handles the shortcode path via the_content filter; in block contexts
-		// (FSE templates, query loops, etc.) the_content might not be the carrier,
-		// so register directly here too.
-		wp_enqueue_style( 'shootcal-web-calendar' );
-		wp_enqueue_script( 'shootcal-web-calendar' );
+		if ( '' === $html ) {
+			return '';
+		}
+
+		// Preserve block supports (align wide/full, spacing margins, custom classes)
+		// declared in blocks/calendar/block.json.
+		if ( function_exists( 'get_block_wrapper_attributes' ) && $block instanceof \WP_Block ) {
+			return '<div ' . get_block_wrapper_attributes() . '>' . $html . '</div>';
+		}
 
 		return $html;
 	}

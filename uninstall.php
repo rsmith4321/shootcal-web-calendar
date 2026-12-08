@@ -7,9 +7,24 @@
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
-delete_option( 'shootcal_web_calendar_options' );
-delete_option( 'shootcal_web_calendar_cache_ver' );
-delete_transient( 'shootcal_web_calendar_ical' );
+$shootcal_calendar_cleanup = static function (): void {
+	delete_option( 'shootcal_web_calendar_options' );
+	delete_option( 'shootcal_web_calendar_cache_ver' );
+	delete_transient( 'shootcal_web_calendar_ical' );
+};
+
+if ( is_multisite() && ! wp_is_large_network() ) {
+	foreach ( get_sites( array( 'fields' => 'ids', 'number' => 0 ) ) as $shootcal_calendar_blog_id ) {
+		switch_to_blog( (int) $shootcal_calendar_blog_id );
+		$shootcal_calendar_cleanup();
+		restore_current_blog();
+	}
+	unset( $shootcal_calendar_blog_id );
+} else {
+	$shootcal_calendar_cleanup();
+}
+
+unset( $shootcal_calendar_cleanup );
 
 // Clean up the cached release check left behind by the self-updater that
 // earlier builds (distributed outside the WordPress.org directory) shipped.

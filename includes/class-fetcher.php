@@ -24,7 +24,7 @@ class Fetcher {
 		// so an arbitrary URL can't be turned into SSRF; the cache key is per-URL.
 		$url = trim( $url );
 		if ( '' === $url ) {
-			return new \WP_Error( 'shootcal_web_calendar_no_url', __( 'No calendar feed URL. Add a url to the shortcode or paste one into the block (use the generator under Settings to build the shortcode).', 'shootcal-web-calendar' ) );
+			return new \WP_Error( 'shootcal_web_calendar_no_url', __( 'No calendar feed URL. Add a url to the shortcode or paste one into the block (use the generator under ShootCal Apps > Calendar to build the shortcode).', 'shootcal-web-calendar' ) );
 		}
 
 		$cache_key = self::cache_key( $url );
@@ -39,9 +39,10 @@ class Fetcher {
 		$response = wp_safe_remote_get(
 			$url,
 			array(
-				'timeout'     => 10,
-				'redirection' => 3,
-				'user-agent'  => 'ShootCal Web Calendar/' . VERSION . '; ' . home_url(),
+				'timeout'             => 10,
+				'redirection'         => 3,
+				'limit_response_size' => 5 * MB_IN_BYTES,
+				'user-agent'          => 'ShootCal Web Calendar/' . VERSION . '; ' . home_url(),
 				'headers'     => array(
 					'Accept' => 'text/calendar, text/plain;q=0.9, */*;q=0.5',
 				),
@@ -57,7 +58,7 @@ class Fetcher {
 			return new \WP_Error(
 				'shootcal_web_calendar_http_error',
 				sprintf(
-					/* translators: %d: HTTP status code returned by Google. */
+					/* translators: %d: HTTP status code returned by the calendar server. */
 					__( 'Calendar request failed with HTTP %d.', 'shootcal-web-calendar' ),
 					$code
 				)

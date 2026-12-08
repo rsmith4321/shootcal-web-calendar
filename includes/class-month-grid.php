@@ -47,7 +47,7 @@ class Month_Grid {
 		// Weekday header row.
 		$html .= '<div class="shootcal-web-calendar__week shootcal-web-calendar__week--header" role="row">';
 		foreach ( $weekday_labels as $label ) {
-			$html .= '<div class="shootcal-web-calendar__weekday" role="columnheader" abbr="' . esc_attr( $label['full'] ) . '"><abbr title="' . esc_attr( $label['full'] ) . '">' . esc_html( $label['short'] ) . '</abbr></div>';
+			$html .= '<div class="shootcal-web-calendar__weekday" role="columnheader"><abbr title="' . esc_attr( $label['full'] ) . '">' . esc_html( $label['short'] ) . '</abbr></div>';
 		}
 		$html .= '</div>';
 
@@ -149,7 +149,10 @@ class Month_Grid {
 
 		$aria_label = wp_date( 'l, F j, Y', $day_local->getTimestamp(), $tz ) . ' - ' . $status_label;
 
-		$out  = '<div class="' . esc_attr( implode( ' ', $classes ) ) . '" role="gridcell" aria-label="' . esc_attr( $aria_label ) . '">';
+		$is_interactive_limited = ( 'limited' === $status_key && $has_timed && ! $has_full_day );
+		$interactive_attrs      = $is_interactive_limited ? ' tabindex="0" aria-expanded="false"' : '';
+
+		$out  = '<div class="' . esc_attr( implode( ' ', $classes ) ) . '" role="gridcell" aria-label="' . esc_attr( $aria_label ) . '"' . $interactive_attrs . '>';
 		$out .= '<time class="shootcal-web-calendar__date" datetime="' . esc_attr( $iso_date ) . '">' . esc_html( (string) $day_num ) . '</time>';
 
 		// Status pill + booking times: shown on all non-past cells, regardless of

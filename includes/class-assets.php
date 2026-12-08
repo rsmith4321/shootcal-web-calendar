@@ -48,6 +48,19 @@ class Assets {
 				'errorText' => __( 'The calendar could not be loaded.', 'shootcal-web-calendar' ),
 			)
 		);
+
+		// Pre-enqueue stylesheet in <head> on singular pages containing a
+		// calendar shortcode or block to prevent late footer loading / FOUC.
+		if ( is_singular() ) {
+			$post = get_queried_object();
+			if ( $post instanceof \WP_Post ) {
+				$content = (string) $post->post_content;
+				if ( has_shortcode( $content, Shortcode::TAG ) || has_block( 'shootcal-web-calendar/calendar', $post ) ) {
+					wp_enqueue_style( 'shootcal-web-calendar' );
+					wp_enqueue_script( 'shootcal-web-calendar' );
+				}
+			}
+		}
 	}
 
 	/**

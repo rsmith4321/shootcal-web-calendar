@@ -91,6 +91,9 @@ class Settings {
 	}
 
 	public function sanitize( $input ): array {
+		if ( ! is_array( $input ) ) {
+			$input = array();
+		}
 		$out = self::get_options();
 
 		// Drop legacy keys - feed URLs and cell colors now live on each
@@ -173,6 +176,13 @@ class Settings {
 		?>
 		<div class="wrap shootcal-web-calendar__settings">
 			<h1><?php esc_html_e( 'ShootCal Web Calendar', 'shootcal-web-calendar' ); ?></h1>
+			<?php
+			settings_errors();
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only redirect notice flag after nonce-verified clear-cache handler.
+			if ( isset( $_GET['cache_cleared'] ) && '1' === $_GET['cache_cleared'] ) {
+				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Calendar feed cache cleared.', 'shootcal-web-calendar' ) . '</p></div>';
+			}
+			?>
 			<div class="shootcal-web-calendar__intro" style="max-width:48em;">
 				<p><strong><?php esc_html_e( 'Connect ShootCal with your calendar ID.', 'shootcal-web-calendar' ); ?></strong> <?php esc_html_e( 'Add the ShootCal Web Calendar block, choose ShootCal, and paste your WordPress calendar ID. The plugin displays your live ShootCal calendar or booking page and automatically adjusts its height as visitors use it.', 'shootcal-web-calendar' ); ?></p>
 				<p><?php esc_html_e( 'Find your ID in the Using WordPress? section under ShootCal > Clients & Booking > Booking > Put booking on your website. Existing ShootCal embed URLs, iframe snippets, and script snippets can also be pasted into the ID field. They are converted to a calendar ID; pasted code is never executed.', 'shootcal-web-calendar' ); ?></p>
@@ -291,7 +301,7 @@ class Settings {
 		}
 		check_ajax_referer( self::AJAX_TEST_HOOK, 'nonce' );
 
-		$url = isset( $_POST['url'] ) ? esc_url_raw( wp_unslash( (string) $_POST['url'] ) ) : '';
+		$url = isset( $_POST['url'] ) && is_string( $_POST['url'] ) ? esc_url_raw( wp_unslash( $_POST['url'] ), array( 'http', 'https' ) ) : '';
 		if ( '' === $url ) {
 			wp_send_json_error( array( 'message' => __( 'No URL provided.', 'shootcal-web-calendar' ) ) );
 		}
@@ -302,9 +312,11 @@ class Settings {
 		$response = wp_safe_remote_get(
 			$url,
 			array(
-				'timeout'    => 10,
-				'user-agent' => 'ShootCal Web Calendar/' . VERSION . '; ' . home_url(),
-				'headers'    => array( 'Accept' => 'text/calendar, text/plain;q=0.9, */*;q=0.5' ),
+				'timeout'             => 10,
+				'redirection'         => 3,
+				'limit_response_size' => 5 * MB_IN_BYTES,
+				'user-agent'          => 'ShootCal Web Calendar/' . VERSION . '; ' . home_url(),
+				'headers'             => array( 'Accept' => 'text/calendar, text/plain;q=0.9, */*;q=0.5' ),
 			)
 		);
 

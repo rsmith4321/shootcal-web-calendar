@@ -48,11 +48,13 @@
 				set( change );
 			}
 			var sourceControl = el( SelectControl, {
+				__next40pxDefaultSize: true, __nextHasNoMarginBottom: true,
 				label: __( 'Calendar source', 'shootcal-web-calendar' ), value: source,
 				options: [ { label: __( 'ShootCal', 'shootcal-web-calendar' ), value: 'shootcal' }, { label: __( 'Other calendar (iCal)', 'shootcal-web-calendar' ), value: 'ical' } ],
 				onChange: setSource
 			} );
 			var referenceControl = el( TextControl, {
+				__next40pxDefaultSize: true, __nextHasNoMarginBottom: true,
 				label: hosted ? __( 'ShootCal calendar ID', 'shootcal-web-calendar' ) : __( 'iCal feed URL', 'shootcal-web-calendar' ),
 				help: hosted ? __( 'Find your ID in Using WordPress? under ShootCal > Clients & Booking > Booking > Put booking on your website. An existing embed code works too.', 'shootcal-web-calendar' ) : __( 'Paste an HTTP or HTTPS iCal feed URL. Treat private feed URLs like passwords.', 'shootcal-web-calendar' ),
 				type: hosted ? 'text' : 'url', value: value, autoComplete: 'off', spellCheck: false,
@@ -62,21 +64,21 @@
 			var monthsValue = a.months !== undefined ? String( a.months ) : query.months || String( hosted ? 12 : feedMonths );
 			var firstDayValue = a.firstDay !== undefined ? String( a.firstDay ) : query.first_day || '';
 			var calendarOptions = ! hosted || view === 'calendar' ? el( PanelBody, { title: __( 'Calendar options', 'shootcal-web-calendar' ), initialOpen: false },
-				el( TextControl, { label: __( 'Months to show', 'shootcal-web-calendar' ), help: hosted ? __( 'Including the current month. Defaults to 12.', 'shootcal-web-calendar' ) : __( 'Including the current month. Defaults to your saved plugin setting.', 'shootcal-web-calendar' ), type: 'number', min: 1, max: 36, value: monthsValue,
+				el( TextControl, { __next40pxDefaultSize: true, __nextHasNoMarginBottom: true, label: __( 'Months to show', 'shootcal-web-calendar' ), help: hosted ? __( 'Including the current month. Defaults to 12.', 'shootcal-web-calendar' ) : __( 'Including the current month. Defaults to your saved plugin setting.', 'shootcal-web-calendar' ), type: 'number', min: 1, max: 36, value: monthsValue,
 					onChange: function ( input ) { var number = parseInt( input, 10 ), params = Object.assign( {}, query ); delete params.months; updateOptions( { months: isNaN( number ) || number < 1 ? undefined : Math.min( 36, number ), embedParams: params } ); } } ),
-				el( SelectControl, { label: __( 'First day of week', 'shootcal-web-calendar' ), value: firstDayValue,
+				el( SelectControl, { __next40pxDefaultSize: true, __nextHasNoMarginBottom: true, label: __( 'First day of week', 'shootcal-web-calendar' ), value: firstDayValue,
 					options: [ { label: __( 'Calendar default', 'shootcal-web-calendar' ), value: '' }, { label: __( 'Sunday', 'shootcal-web-calendar' ), value: '0' }, { label: __( 'Monday', 'shootcal-web-calendar' ), value: '1' } ],
 					onChange: function ( input ) { var params = Object.assign( {}, query ); delete params.first_day; updateOptions( { firstDay: input === '' ? undefined : Number( input ), embedParams: params } ); } } ),
-				! hosted ? el( TextControl, { label: __( 'Timezone override', 'shootcal-web-calendar' ), help: __( 'Leave blank for your WordPress site timezone, or enter an IANA identifier such as America/New_York.', 'shootcal-web-calendar' ), value: a.timezone || '', onChange: function ( input ) { set( { timezone: input.trim() } ); } } ) : null
+				! hosted ? el( TextControl, { __next40pxDefaultSize: true, __nextHasNoMarginBottom: true, label: __( 'Timezone override', 'shootcal-web-calendar' ), help: __( 'Leave blank for your WordPress site timezone, or enter an IANA identifier such as America/New_York.', 'shootcal-web-calendar' ), value: a.timezone || '', onChange: function ( input ) { set( { timezone: input.trim() } ); } } ) : null
 			) : null;
 			var sidebar = el( wp.blockEditor.InspectorControls, null,
 				el( PanelBody, { title: __( 'Display settings', 'shootcal-web-calendar' ), initialOpen: true },
-					hosted ? el( SelectControl, { label: __( 'ShootCal display', 'shootcal-web-calendar' ), value: view,
+					hosted ? el( SelectControl, { __next40pxDefaultSize: true, __nextHasNoMarginBottom: true, label: __( 'ShootCal display', 'shootcal-web-calendar' ), value: view,
 						help: __( 'Follow ShootCal settings shows booking when enabled. Calendar only always shows the month calendar.', 'shootcal-web-calendar' ),
 						options: [ { label: __( 'Follow ShootCal settings', 'shootcal-web-calendar' ), value: 'default' }, { label: __( 'Calendar only', 'shootcal-web-calendar' ), value: 'calendar' } ],
-						onChange: function ( next ) { updateOptions( { embedView: next } ); } } ) : el( SelectControl, { label: __( 'Display mode', 'shootcal-web-calendar' ), value: mode,
+						onChange: function ( next ) { updateOptions( { embedView: next } ); } } ) : el( SelectControl, { __next40pxDefaultSize: true, __nextHasNoMarginBottom: true, label: __( 'Display mode', 'shootcal-web-calendar' ), value: mode,
 						options: [ { label: __( 'Availability (free/busy)', 'shootcal-web-calendar' ), value: 'availability' }, { label: __( 'Full calendar (show events)', 'shootcal-web-calendar' ), value: 'full' } ], onChange: function ( next ) { set( { mode: next } ); } } ),
-					! hosted && mode === 'availability' ? el( ToggleControl, { label: __( 'I can take more than one booking per day', 'shootcal-web-calendar' ), help: __( 'On: timed sessions show as Limited. Off: the first booking marks the whole day Booked.', 'shootcal-web-calendar' ), checked: a.multiSessionDay !== false, onChange: function ( next ) { set( { multiSessionDay: !! next } ); } } ) : null
+					! hosted && mode === 'availability' ? el( ToggleControl, { __nextHasNoMarginBottom: true, label: __( 'I can take more than one booking per day', 'shootcal-web-calendar' ), help: __( 'On: timed sessions show as Limited. Off: the first booking marks the whole day Booked.', 'shootcal-web-calendar' ), checked: a.multiSessionDay !== false, onChange: function ( next ) { set( { multiSessionDay: !! next } ); } } ) : null
 				),
 				! hosted && mode === 'availability' ? el( wp.blockEditor.PanelColorSettings, { title: __( 'Availability colors', 'shootcal-web-calendar' ), initialOpen: false,
 					colorSettings: [ { label: __( 'Limited day color', 'shootcal-web-calendar' ), value: a.limitedColor || undefined, onChange: function ( next ) { set( { limitedColor: next || '' } ); } }, { label: __( 'Booked day color', 'shootcal-web-calendar' ), value: a.bookedColor || undefined, onChange: function ( next ) { set( { bookedColor: next || '' } ); } } ] } ) : null,
