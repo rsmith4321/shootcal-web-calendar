@@ -4,7 +4,7 @@ Tags: calendar, google calendar, availability, booking, ical
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.5.7
+Stable tag: 2.5.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -128,6 +128,11 @@ Adds automatic performance-plugin exclusions and a 12-month ShootCal default. Cl
 Adds ShootCal calendar IDs and fixes iCal feed privacy. Clear page/CDN caches after upgrading. If you used a private iCal URL with Page caching, replace that URL with your provider.
 
 == Changelog ==
+
+= 2.5.8 =
+* Embedded ShootCal booking calendars now automatically match light and dark host website backgrounds on load via a theme-ready handshake.
+* Recognizes versioned ShootCal `embed.js` script URLs when pasting embed snippets into the block or shortcode generator.
+* Sorts Limited-day booking times chronologically and passes the shortcode timezone into the iCal parser for floating event times.
 
 = 2.5.7 =
 * WordPress 7.2 compatibility: updates block editor controls with modern `@wordpress/components` layout props, preserves `block.json` alignment and margin supports on the frontend via `get_block_wrapper_attributes()`, and syncs `block.json` version metadata.
