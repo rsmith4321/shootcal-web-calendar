@@ -10,6 +10,7 @@ assert.deepEqual(parse(url + '?months=12&mode=full&first_day=1&view=calendar&the
 assert.deepEqual(parse('http://feed.shootcal.com/' + token + '.ics?months=12'), { token, query: {} });
 assert.deepEqual(parse('<iframe src="' + url + '?mode=full&amp;first_day=1"></iframe>'), { token, query: { mode: 'full', first_day: '1' } });
 assert.deepEqual(parse('<script src="https://api.shootcal.com/embed.js" data-src="' + url + '?mode=full&amp;first_day=1" async></script>'), { token, query: { mode: 'full', first_day: '1' } });
+assert.deepEqual(parse('<script src="https://api.shootcal.com/embed.js?v=20261027-ready1" data-src="' + url + '?months=12" async></script>'), { token, query: { months: '12' } });
 assert.deepEqual(parse('<script async data-shootcal="' + token + '" src="https://api.shootcal.com/embed.js"></script>'), { token, query: {} });
 for (const input of [
   '', 'short', 'a'.repeat(129), '<script>alert(1)</script>',

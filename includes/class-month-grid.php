@@ -169,13 +169,19 @@ class Month_Grid {
 			// instantly see what's free without having to ask. On full-day
 			// "Booked" days the time list is redundant (it would just repeat
 			// "All day"), so we omit it.
-			if ( $has_timed && ! $has_full_day ) {
+			if ( 'limited' === $status_key && $has_timed && ! $has_full_day ) {
 				$timed = array();
 				foreach ( $covering as $event ) {
 					if ( ! $event->all_day ) {
 						$timed[] = $event;
 					}
 				}
+				usort(
+					$timed,
+					static function ( Event $a, Event $b ): int {
+						return $a->start <=> $b->start;
+					}
+				);
 				$limit = 2; // show at most 2 inline; the rest sit behind "+N more"
 				$out  .= '<ul class="shootcal-web-calendar__bookings">';
 				foreach ( $timed as $i => $event ) {

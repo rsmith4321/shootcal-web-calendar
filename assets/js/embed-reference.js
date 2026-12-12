@@ -58,7 +58,7 @@
 		var attrs = attributes( tag[ 0 ] );
 		if ( ! attrs ) return null;
 		if ( tag[ 1 ].toLowerCase() === 'iframe' ) return parseUrl( attrs.src || '' );
-		if ( attrs.src !== 'https://api.shootcal.com/embed.js' ) return null;
+		if ( ! /^https:\/\/api\.shootcal\.com\/embed\.js(?:\?[A-Za-z0-9_=&.-]{1,128})?$/.test( attrs.src || '' ) ) return null;
 		if ( attrs['data-src'] ) return parseUrl( attrs['data-src'] );
 		return TOKEN.test( attrs['data-shootcal'] || '' ) ? { token: attrs['data-shootcal'], query: {} } : null;
 	}

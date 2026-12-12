@@ -297,7 +297,7 @@ class Shortcode {
 		$last_leading = ( (int) $last_month->format( 'w' ) - $first_dow + 7 ) % 7;
 		$grid_end = $last_month->modify( '-' . $last_leading . ' days' )->modify( '+42 days' );
 		$parser = new ICal_Parser();
-		$events = $parser->parse( $ical, $grid_start, $grid_end );
+		$events = $parser->parse( $ical, $grid_start, $grid_end, $tz );
 
 		$today        = new \DateTimeImmutable( 'today', $tz );
 		$window_start = $today->modify( 'first day of this month' )->setTime( 0, 0, 0 );

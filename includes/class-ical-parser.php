@@ -35,73 +35,213 @@ class ICal_Parser {
 	/** Safety net on work inside the requested window, never on series history. */
 	private const MAX_ITERATIONS = 20000;
 
+	/** Common Windows/Exchange TZID names mapped to canonical IANA identifiers. */
+	private const WINDOWS_TIMEZONES = array(
+		'Dateline Standard Time'          => 'Etc/GMT+12',
+		'UTC-11'                          => 'Etc/GMT+11',
+		'Aleutian Standard Time'          => 'America/Adak',
+		'Hawaiian Standard Time'          => 'Pacific/Honolulu',
+		'Alaskan Standard Time'           => 'America/Anchorage',
+		'Pacific Standard Time'           => 'America/Los_Angeles',
+		'Pacific Standard Time (Mexico)'  => 'America/Tijuana',
+		'US Mountain Standard Time'       => 'America/Phoenix',
+		'Mountain Standard Time'          => 'America/Denver',
+		'Mountain Standard Time (Mexico)' => 'America/Mazatlan',
+		'Central America Standard Time'   => 'America/Guatemala',
+		'Central Standard Time'           => 'America/Chicago',
+		'Central Standard Time (Mexico)'  => 'America/Mexico_City',
+		'Canada Central Standard Time'    => 'America/Regina',
+		'SA Pacific Standard Time'        => 'America/Bogota',
+		'Eastern Standard Time'           => 'America/New_York',
+		'Eastern Standard Time (Mexico)'  => 'America/Cancun',
+		'US Eastern Standard Time'        => 'America/Indiana/Indianapolis',
+		'Atlantic Standard Time'          => 'America/Halifax',
+		'Newfoundland Standard Time'      => 'America/St_Johns',
+		'E. South America Standard Time'  => 'America/Sao_Paulo',
+		'Argentina Standard Time'         => 'America/Argentina/Buenos_Aires',
+		'Greenland Standard Time'         => 'America/Godthab',
+		'UTC'                             => 'UTC',
+		'GMT Standard Time'               => 'Europe/London',
+		'Greenwich Standard Time'         => 'Atlantic/Reykjavik',
+		'W. Europe Standard Time'         => 'Europe/Berlin',
+		'Central Europe Standard Time'    => 'Europe/Budapest',
+		'Romance Standard Time'           => 'Europe/Paris',
+		'Central European Standard Time'  => 'Europe/Warsaw',
+		'W. Central Africa Standard Time' => 'Africa/Lagos',
+		'GTB Standard Time'               => 'Europe/Bucharest',
+		'FLE Standard Time'               => 'Europe/Kiev',
+		'Israel Standard Time'            => 'Asia/Jerusalem',
+		'South Africa Standard Time'      => 'Africa/Johannesburg',
+		'Egypt Standard Time'             => 'Africa/Cairo',
+		'Turkey Standard Time'            => 'Europe/Istanbul',
+		'Arab Standard Time'              => 'Asia/Riyadh',
+		'Russian Standard Time'           => 'Europe/Moscow',
+		'Arabian Standard Time'           => 'Asia/Dubai',
+		'India Standard Time'             => 'Asia/Kolkata',
+		'SE Asia Standard Time'           => 'Asia/Bangkok',
+		'China Standard Time'             => 'Asia/Shanghai',
+		'Singapore Standard Time'         => 'Asia/Singapore',
+		'Taipei Standard Time'            => 'Asia/Taipei',
+		'W. Australia Standard Time'      => 'Australia/Perth',
+		'Tokyo Standard Time'             => 'Asia/Tokyo',
+		'Korea Standard Time'             => 'Asia/Seoul',
+		'Cen. Australia Standard Time'    => 'Australia/Adelaide',
+		'AUS Central Standard Time'       => 'Australia/Darwin',
+		'E. Australia Standard Time'      => 'Australia/Brisbane',
+		'AUS Eastern Standard Time'       => 'Australia/Sydney',
+		'Tasmania Standard Time'          => 'Australia/Hobart',
+		'New Zealand Standard Time'       => 'Pacific/Auckland',
+	);
+
+	/** Default timezone for floating times and unknown TZIDs during a parse call. */
+	private ?\DateTimeZone $default_tz = null;
+
 	/**
 	 * Parse iCal text into a flat array of Event objects.
 	 *
 	 * @param string $ical Raw iCal text.
 	 * @param \DateTimeImmutable|null $window_start First displayed day (inclusive).
 	 * @param \DateTimeImmutable|null $window_end First day after the display window.
+	 * @param \DateTimeZone|null $default_tz Optional fallback timezone for floating/unknown TZIDs.
 	 * @return Event[]
 	 */
-	public function parse( string $ical, ?\DateTimeImmutable $window_start = null, ?\DateTimeImmutable $window_end = null ): array {
-		$lines  = $this->unfold_lines( $ical );
-		$events = array();
+	public function parse(
+		string $ical,
+		?\DateTimeImmutable $window_start = null,
+		?\DateTimeImmutable $window_end = null,
+		?\DateTimeZone $default_tz = null
+	): array {
+		$this->default_tz = $default_tz;
+		try {
+			$lines      = $this->unfold_lines( $ical );
+			$components = array();
 
-		$in_event     = false;
-		$nested_depth = 0;
-		$current      = array();
+			$in_event     = false;
+			$nested_depth = 0;
+			$current      = array();
 
-		foreach ( $lines as $line ) {
-			if ( 'BEGIN:VEVENT' === $line ) {
-				$in_event     = true;
-				$nested_depth = 0;
-				$current      = array();
-				continue;
-			}
-			if ( 'END:VEVENT' === $line ) {
-				$in_event     = false;
-				$nested_depth = 0;
-				foreach ( $this->build_events( $current, $window_start, $window_end ) as $built ) {
-					$events[] = $built;
+			foreach ( $lines as $line ) {
+				if ( 'BEGIN:VEVENT' === $line ) {
+					$in_event     = true;
+					$nested_depth = 0;
+					$current      = array();
+					continue;
 				}
-				$current = array();
-				continue;
-			}
-			if ( ! $in_event ) {
-				continue;
-			}
-			if ( str_starts_with( $line, 'BEGIN:' ) ) {
-				++$nested_depth;
-				continue;
-			}
-			if ( str_starts_with( $line, 'END:' ) ) {
+				if ( 'END:VEVENT' === $line ) {
+					$in_event     = false;
+					$nested_depth = 0;
+					$components[] = $current;
+					$current      = array();
+					continue;
+				}
+				if ( ! $in_event ) {
+					continue;
+				}
+				if ( str_starts_with( $line, 'BEGIN:' ) ) {
+					++$nested_depth;
+					continue;
+				}
+				if ( str_starts_with( $line, 'END:' ) ) {
+					if ( $nested_depth > 0 ) {
+						--$nested_depth;
+					}
+					continue;
+				}
 				if ( $nested_depth > 0 ) {
-					--$nested_depth;
+					continue;
 				}
-				continue;
-			}
-			if ( $nested_depth > 0 ) {
-				continue;
+
+				$prop = $this->parse_property( $line );
+				if ( null === $prop ) {
+					continue;
+				}
+				// EXDATE can legitimately repeat within one VEVENT, and a single line
+				// can carry a comma-separated list; accumulate every one (recurrence
+				// exclusion needs them all) instead of keeping only the first.
+				if ( 'EXDATE' === $prop['name'] ) {
+					$current['__EXDATE'][] = $prop;
+					continue;
+				}
+				// Keep the first occurrence of each other property (DTSTART/DTEND/RRULE etc).
+				if ( ! isset( $current[ $prop['name'] ] ) ) {
+					$current[ $prop['name'] ] = $prop;
+				}
 			}
 
-			$prop = $this->parse_property( $line );
-			if ( null === $prop ) {
-				continue;
+			// Index exceptions before expanding masters: providers may serialize a
+			// detached cancellation/replacement before or after its master.
+			$exceptions = array();
+			$masters    = array();
+			foreach ( $components as $props ) {
+				$uid = $this->component_uid( $props );
+				if ( '' === $uid ) {
+					continue;
+				}
+				if ( isset( $props['RECURRENCE-ID'] ) ) {
+					$info = $this->parse_datetime( $props['RECURRENCE-ID'] );
+					if ( null !== $info ) {
+						$exceptions[ $uid ][ $this->occurrence_key( $info['dt'], $info['all_day'] ) ] = true;
+					}
+				} else {
+					$masters[ $uid ] = $props;
+				}
 			}
-			// EXDATE can legitimately repeat within one VEVENT, and a single line
-			// can carry a comma-separated list; accumulate every one (recurrence
-			// exclusion needs them all) instead of keeping only the first.
-			if ( 'EXDATE' === $prop['name'] ) {
-				$current['__EXDATE'][] = $prop;
-				continue;
+
+			$events = array();
+			foreach ( $components as $props ) {
+				$uid = $this->component_uid( $props );
+				if ( isset( $props['RECURRENCE-ID'] ) ) {
+					$base = $this->build_exception( $props, $masters[ $uid ] ?? null );
+					if ( null !== $base ) {
+						$events[] = $base;
+					}
+					continue;
+				}
+				foreach ( $this->build_events( $props, $window_start, $window_end ) as $built ) {
+					if ( ! isset( $exceptions[ $uid ][ $this->occurrence_key( $built->start, $built->all_day ) ] ) ) {
+						$events[] = $built;
+					}
+				}
 			}
-			// Keep the first occurrence of each other property (DTSTART/DTEND/RRULE etc).
-			if ( ! isset( $current[ $prop['name'] ] ) ) {
-				$current[ $prop['name'] ] = $prop;
-			}
+			return $events;
+		} finally {
+			$this->default_tz = null;
 		}
+	}
 
-		return $events;
+	/** UID is case-sensitive RFC TEXT; equivalent escaped spellings identify one series. */
+	private function component_uid( array $props ): string {
+		return isset( $props['UID'] ) ? $this->unescape_text( (string) $props['UID']['value'] ) : '';
+	}
+
+	/** DATE values float; DATE-TIME identifiers compare by absolute instant. */
+	private function occurrence_key( \DateTimeImmutable $start, bool $all_day ): string {
+		return $all_day ? 'D:' . $start->format( 'Ymd' ) : 'T:' . $start->format( 'U' );
+	}
+
+	/** Build a detached replacement, inheriting master metadata and duration. */
+	private function build_exception( array $props, ?array $master ): ?Event {
+		$duration = null;
+		if ( null !== $master ) {
+			// Busy/free state must not prevent reading the master's duration: an
+			// opaque exception may override a transparent master.
+			$duration_props = $master;
+			unset( $duration_props['STATUS'], $duration_props['TRANSP'] );
+			$base = $this->build_base_event( $duration_props );
+			if ( null !== $base ) {
+				$duration = $this->recurring_duration( $base, $duration_props );
+			}
+			// Absolute master dates and recurrence rules do not belong to a
+			// moved instance. Explicit DTEND/DURATION on the exception wins.
+			unset( $master['DTSTART'], $master['DTEND'], $master['DURATION'], $master['RRULE'], $master['__EXDATE'] );
+			$props = array_replace( $master, $props );
+		}
+		// Sparse cancellations/free overrides need no DTSTART. For a sparse
+		// busy override, RECURRENCE-ID itself supplies the unchanged start.
+		if ( ! isset( $props['DTSTART'] ) ) {
+			$props['DTSTART'] = $props['RECURRENCE-ID'];
+		}
+		return $this->build_base_event( $props, $duration );
 	}
 
 	/**
@@ -153,7 +293,22 @@ class ICal_Parser {
 		$head  = substr( $line, 0, $colon );
 		$value = substr( $line, $colon + 1 );
 
-		$parts  = explode( ';', $head );
+		// Split parameters on unquoted semicolons so quoted values containing ';' survive.
+		$parts     = array();
+		$seg_start = 0;
+		$in_quotes = false;
+		$head_len  = strlen( $head );
+		for ( $i = 0; $i < $head_len; ++$i ) {
+			$ch = $head[ $i ];
+			if ( '"' === $ch ) {
+				$in_quotes = ! $in_quotes;
+			} elseif ( ';' === $ch && ! $in_quotes ) {
+				$parts[]   = substr( $head, $seg_start, $i - $seg_start );
+				$seg_start = $i + 1;
+			}
+		}
+		$parts[] = substr( $head, $seg_start );
+
 		$name   = strtoupper( array_shift( $parts ) );
 		$params = array();
 		foreach ( $parts as $p ) {
@@ -180,7 +335,7 @@ class ICal_Parser {
 	 * @param array<string, mixed> $props
 	 * @return Event[]
 	 */
-	private function build_events( array $props, ?\DateTimeImmutable $window_start, ?\DateTimeImmutable $window_end ): array {
+	private function build_events( array $props, ?\DateTimeImmutable $window_start = null, ?\DateTimeImmutable $window_end = null ): array {
 		$base = $this->build_base_event( $props );
 		if ( null === $base ) {
 			return array();
@@ -203,7 +358,7 @@ class ICal_Parser {
 	 *
 	 * @param array<string, array{name:string,params:array<string,string>,value:string}> $props
 	 */
-	private function build_base_event( array $props ): ?Event {
+	private function build_base_event( array $props, \DateInterval|int|null $inherited_duration = null ): ?Event {
 		if ( ! isset( $props['DTSTART'] ) ) {
 			return null;
 		}
@@ -226,6 +381,8 @@ class ICal_Parser {
 			$end_info = $this->parse_datetime( $props['DTEND'] );
 		} elseif ( isset( $props['DURATION'] ) ) {
 			$end_info = $this->apply_duration( $start_info, $props['DURATION']['value'] );
+		} elseif ( null !== $inherited_duration ) {
+			$end_info = array( 'dt' => $this->end_after( $start_info['dt'], $inherited_duration ), 'all_day' => $start_info['all_day'] );
 		} else {
 			// Per RFC 5545: no DTEND/DURATION on a DATE-only event means 1 day; on a
 			// DATE-TIME event it means a zero-length instant. Both are fine to compute below.
@@ -318,6 +475,14 @@ class ICal_Parser {
 	 * @return array{dt: \DateTimeImmutable, all_day: bool}|null
 	 */
 	private function apply_duration( array $start, string $duration ): ?array {
+		$interval = $this->parse_duration( $duration );
+		if ( null === $interval ) {
+			return null;
+		}
+		return array( 'dt' => $start['dt']->add( $interval ), 'all_day' => $start['all_day'] );
+	}
+
+	private function parse_duration( string $duration ): ?\DateInterval {
 		// A leading sign is not part of the ISO-8601 duration grammar that
 		// DateInterval accepts, so strip BOTH '+'/'-' before constructing and
 		// re-apply the sign via ->invert. (Previously only '+' was stripped, so
@@ -332,21 +497,40 @@ class ICal_Parser {
 		if ( $negative ) {
 			$interval->invert = 1;
 		}
-		return array(
-			'dt'      => $start['dt']->add( $interval ),
-			'all_day' => $start['all_day'],
-		);
+		return $interval;
+	}
+
+	/** A timed DTEND measures elapsed seconds. DURATION preserves its original day/hour units. */
+	private function recurring_duration( Event $base, array $props ): \DateInterval|int {
+		if ( $base->all_day ) {
+			return $base->start->diff( $base->end );
+		}
+		if ( ! isset( $props['DTEND'] ) && isset( $props['DURATION'] ) ) {
+			$duration = $this->parse_duration( $props['DURATION']['value'] );
+			if ( null !== $duration ) {
+				return $duration;
+			}
+		}
+		return $base->end->getTimestamp() - $base->start->getTimestamp();
+	}
+
+	private function end_after( \DateTimeImmutable $start, \DateInterval|int $duration ): \DateTimeImmutable {
+		return is_int( $duration ) ? $start->setTimestamp( $start->getTimestamp() + $duration ) : $start->add( $duration );
 	}
 
 	private function resolve_timezone( string $tzid ): \DateTimeZone {
+		$fallback = $this->default_tz ?? wp_timezone();
+		$tzid     = trim( $tzid );
 		if ( '' === $tzid ) {
-			// Floating times: anchor to WordPress's timezone.
-			return wp_timezone();
+			return $fallback;
+		}
+		if ( isset( self::WINDOWS_TIMEZONES[ $tzid ] ) ) {
+			$tzid = self::WINDOWS_TIMEZONES[ $tzid ];
 		}
 		try {
 			return new \DateTimeZone( $tzid );
 		} catch ( \Exception $e ) {
-			return wp_timezone();
+			return $fallback;
 		}
 	}
 
@@ -361,14 +545,14 @@ class ICal_Parser {
 	 * @param array<string, mixed> $props
 	 * @return Event[]|null
 	 */
-	private function expand_recurrence( Event $base, string $rrule, array $props, ?\DateTimeImmutable $window_start, ?\DateTimeImmutable $window_end ): ?array {
+	private function expand_recurrence( Event $base, string $rrule, array $props, ?\DateTimeImmutable $window_start = null, ?\DateTimeImmutable $window_end = null ): ?array {
 		$rule = $this->parse_rrule( $rrule, $base->start->getTimezone() );
 		if ( null === $rule ) {
 			return null;
 		}
 
 		$tz       = $base->start->getTimezone();
-		$duration = $base->start->diff( $base->end );
+		$duration = $this->recurring_duration( $base, $props );
 		$exdates  = $this->collect_exdate_keys( $props, $base->all_day, $tz );
 
 		// The caller supplies the real rendered window, including adjacent-month
@@ -386,21 +570,22 @@ class ICal_Parser {
 			return array();
 		}
 		// Include occurrences that START before the window but still overlap it.
-		// DateInterval keeps wall-clock duration across DST; the extra two days
-		// cover timezone/short-month normalization when subtracting it.
-		$search_floor = ( $duration->invert ? $floor : $floor->sub( $duration ) )->modify( '-2 days' );
+		$search_floor = is_int( $duration )
+			? ( $duration > 0 ? $floor->setTimestamp( $floor->getTimestamp() - $duration ) : $floor )
+			: ( $duration->invert ? $floor : $floor->sub( $duration ) );
+		$search_floor = $search_floor->modify( '-2 days' );
 
 		$starts = $this->generate_starts( $base->start, $rule, $search_floor, $horizon );
 
 		$out = array();
 		foreach ( $starts as $start ) {
-			$end = $start->add( $duration );
+			$end = $this->end_after( $start, $duration );
 			if ( $start >= $horizon
 				|| ( $end <= $floor && $start != $end )
 				|| ( $start == $end && $start < $floor ) ) {
 				continue;
 			}
-			$key = $base->all_day ? $start->format( 'Ymd' ) : $start->format( 'U' );
+			$key = $this->occurrence_key( $start, $base->all_day );
 			// EXDATE-excluded occurrences are dropped here (they still counted
 			// toward COUNT in generate_starts, per RFC 5545).
 			if ( isset( $exdates[ $key ] ) ) {
@@ -434,7 +619,7 @@ class ICal_Parser {
 
 		// Features we don't implement: bail so the caller keeps the single instance
 		// rather than rendering a wrong recurrence.
-		foreach ( array( 'BYMONTHDAY', 'BYSETPOS', 'BYMONTH', 'BYWEEKNO', 'BYYEARDAY', 'BYHOUR', 'BYMINUTE' ) as $unsupported ) {
+		foreach ( array( 'BYMONTHDAY', 'BYSETPOS', 'BYMONTH', 'BYWEEKNO', 'BYYEARDAY', 'BYHOUR', 'BYMINUTE', 'BYSECOND' ) as $unsupported ) {
 			if ( isset( $parts[ $unsupported ] ) ) {
 				return null;
 			}
@@ -472,8 +657,8 @@ class ICal_Parser {
 	}
 
 	/**
-	 * Parse an RRULE UNTIL value (date, UTC datetime, or local datetime). Always
-	 * resolved against UTC; comparisons elsewhere are by absolute instant.
+	 * Parse UNTIL, retaining the DTSTART zone for floating local date-times.
+	 * DATE and Z values remain UTC; comparisons elsewhere use absolute instants.
 	 */
 	private function parse_until( string $value, ?\DateTimeZone $local_tz = null ): ?\DateTimeImmutable {
 		$value = trim( $value );
@@ -492,7 +677,7 @@ class ICal_Parser {
 
 	/**
 	 * Generate occurrence start datetimes in chronological order, bounded by the
-	 * rule's COUNT/UNTIL and the requested window (plus a hard safety cap). EXDATE
+	 * rule's COUNT/UNTIL and the forward horizon (plus a hard safety cap). EXDATE
 	 * filtering happens in the caller; per RFC 5545 excluded occurrences still
 	 * count toward COUNT, so they ARE generated here.
 	 *
@@ -630,6 +815,7 @@ class ICal_Parser {
 		return $starts;
 	}
 
+	/** Resolve one weekly target, preserving gap normalization and the first fold. */
 	private function weekly_wall_start( string $target, \DateTimeZone $zone ): \DateTimeImmutable {
 		$occ = new \DateTimeImmutable( $target, $zone );
 		$timestamp = $occ->getTimestamp();
@@ -646,7 +832,11 @@ class ICal_Parser {
 		return $occ;
 	}
 
-
+	/** Correct fast-forwarded COUNT without walking historical recurrence weeks.
+	 * Fixed wall clocks on distinct dates can collide only across whole-day
+	 * forward jumps. Inspect those transition neighborhoods, not all candidates.
+	 * @return array{int,array<int,true>} duplicate prefix count and seen instants
+	 */
 	private function weekly_history_duplicates( \DateTimeImmutable $dtstart, \DateTimeImmutable $anchor, array $targets, int $interval, int $week ): array {
 		$zone = $dtstart->getTimezone();
 		$clock = $dtstart->format( 'H:i:s' );
@@ -695,7 +885,6 @@ class ICal_Parser {
 		}
 		return array( $duplicates, $seen );
 	}
-
 
 	/** Civil days, rather than 86400-second periods, preserve local time over DST. */
 	private function calendar_days_between( \DateTimeImmutable $start, \DateTimeImmutable $end ): int {
@@ -751,11 +940,10 @@ class ICal_Parser {
 	}
 
 	/**
-	 * Collect EXDATE keys for fast exclusion lookup. DATE events use their
-	 * floating date; DATE-TIME events use the exact instant (TZID and UTC match).
+	 * Collect typed EXDATE keys: floating DATE or exact DATE-TIME instant.
 	 *
 	 * @param array<string, mixed> $props
-	 * @return array<string|int,true>
+	 * @return array<string,true>
 	 */
 	private function collect_exdate_keys( array $props, bool $all_day, \DateTimeZone $tz ): array {
 		if ( empty( $props['__EXDATE'] ) || ! is_array( $props['__EXDATE'] ) ) {
@@ -770,7 +958,12 @@ class ICal_Parser {
 				if ( '' === $value ) {
 					continue;
 				}
-				if ( preg_match( '/^\d{8}$/', $value ) ) {
+				$is_date = 1 === preg_match( '/^\d{8}$/D', $value );
+				$value_type = strtoupper( $prop['params']['VALUE'] ?? ( $is_date ? 'DATE' : 'DATE-TIME' ) );
+				if ( $is_date !== $all_day || $value_type !== ( $is_date ? 'DATE' : 'DATE-TIME' ) ) {
+					continue;
+				}
+				if ( $is_date ) {
 					$dt = \DateTimeImmutable::createFromFormat( '!Ymd', $value, new \DateTimeZone( 'UTC' ) );
 				} elseif ( 'Z' === substr( $value, -1 ) ) {
 					$dt = \DateTimeImmutable::createFromFormat( 'Ymd\THis\Z', $value, new \DateTimeZone( 'UTC' ) );
@@ -780,8 +973,7 @@ class ICal_Parser {
 				if ( false === $dt ) {
 					continue;
 				}
-				$key = $all_day ? $dt->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Ymd' ) : $dt->format( 'U' );
-				$keys[ $key ] = true;
+				$keys[ $this->occurrence_key( $dt, $all_day ) ] = true;
 			}
 		}
 		return $keys;

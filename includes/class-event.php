@@ -26,6 +26,18 @@ final class Event {
 	 * Does this event overlap [$range_start, $range_end)?
 	 */
 	public function overlaps( \DateTimeImmutable $range_start, \DateTimeImmutable $range_end ): bool {
+		if ( $this->all_day ) {
+			$utc = new \DateTimeZone( 'UTC' );
+			$rs  = new \DateTimeImmutable( $range_start->format( 'Y-m-d' ), $utc );
+			$re  = new \DateTimeImmutable( $range_end->format( 'Y-m-d' ), $utc );
+			if ( '00:00:00' !== $range_end->format( 'H:i:s' ) ) {
+				$re = $re->modify( '+1 day' );
+			}
+			if ( $this->start == $this->end ) {
+				return $this->start >= $rs && $this->start < $re;
+			}
+			return $this->start < $re && $this->end > $rs;
+		}
 		if ( $this->start == $this->end ) {
 			return $this->start >= $range_start && $this->start < $range_end;
 		}

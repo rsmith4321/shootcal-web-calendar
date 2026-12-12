@@ -65,4 +65,10 @@ assert.deepEqual(JSON.parse(JSON.stringify(scrolls)), [{top: -136, behavior: 'au
 message(laterFrame.contentWindow, {shootcalEmbed: 1, height: 760});
 assert.equal(laterFrame.style.height, '760px');
 assert.equal(frames[0].style.height, '812px');
-console.log('PASS: trusted handshake on init and lazy load, independent frames, shrinking, origin/source checks, bounded height, and booking scroll');
+const beforeTheme = requests.length;
+message(frames[0].contentWindow, {shootcalThemeReady: 1});
+assert.equal(requests.length, beforeTheme + 1);
+assert.deepEqual(JSON.parse(JSON.stringify(requests[beforeTheme])), {id: 0, data: {shootcalTheme: 1, theme: 'light'}, origin: 'https://api.shootcal.com'});
+message(frames[0].contentWindow, {shootcalThemeReady: 1}, 'https://evil.example');
+assert.equal(requests.length, beforeTheme + 1);
+console.log('PASS: trusted handshake on init and lazy load, independent frames, shrinking, origin/source checks, bounded height, theme sync, and booking scroll');

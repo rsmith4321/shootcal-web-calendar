@@ -28,7 +28,7 @@ final class Embed_Reference {
 				}
 				if ( 'SCRIPT' === $tags->get_tag() ) {
 					$src = $tags->get_attribute( 'src' );
-					if ( ! is_string( $src ) || 'https://api.shootcal.com/embed.js' !== $src ) {
+					if ( ! is_string( $src ) || 1 !== preg_match( '#^https://api\.shootcal\.com/embed\.js(?:\?[A-Za-z0-9_=&.-]{1,128})?$#D', $src ) ) {
 						return null;
 					}
 					$url = $tags->get_attribute( 'data-src' );
